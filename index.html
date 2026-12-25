@@ -47,11 +47,13 @@ if(phone&&!android&&!app)document.body.classList.add("tip");
 const root=document.documentElement,showFull=()=>document.body.classList.toggle("android",android&&!app&&!!document.fullscreenEnabled&&!document.fullscreenElement);showFull();
 document.addEventListener("fullscreenchange",showFull);
 full.addEventListener("click",async()=>{try{await root.requestFullscreen({navigationUI:"hide"});await screen.orientation.lock("landscape")}catch{}});
+// 重さを測る画面: スマホで ?measure を付けて開いた時だけ
+const measure=phone&&location.search.startsWith("?measure")?new Promise((r,j)=>{const s=document.createElement("script");s.src="meter.js";s.onload=r;s.onerror=j;document.head.appendChild(s)}):null;
 // 切り欠きなどを避ける幅を、ゲームに伝える
 function safe(){if(!phone||!window.unity)return;const s=getComputedStyle(document.getElementById("safe")),p=n=>parseFloat(s["padding"+n])||0,w=innerWidth||1,h=innerHeight||1;unity.SendMessage("Phone","Safe",[p("Left")/w,p("Right")/w,p("Top")/h,p("Bottom")/h].map(x=>Math.min(.2,x).toFixed(4)).join(","))}
 addEventListener("resize",()=>{setTimeout(safe,120);setTimeout(safe,700)});
 for(const n of ["gesturestart","gesturechange","dblclick"])document.addEventListener(n,e=>e.preventDefault(),{passive:false});
-const t0=performance.now(),files=({"pc":{"dataUrl":{"type":"application/octet-stream","size":123921004,"parts":["game/pc-data-057dcf80b9-0.bin","game/pc-data-057dcf80b9-1.bin","game/pc-data-057dcf80b9-2.bin","game/pc-data-057dcf80b9-3.bin","game/pc-data-057dcf80b9-4.bin"]},"codeUrl":{"type":"application/wasm","size":11425138,"parts":["game/pc-code-5aca731669-0.bin"]},"frameworkUrl":{"type":"application/javascript","size":90045,"parts":["game/pc-framework-c6a4ff3d34-0.bin"]},"loader":{"type":"application/javascript","size":7153,"parts":["game/pc-loader-7e42d51249-0.bin"]}},"phone":{"dataUrl":{"type":"application/octet-stream","size":32840171,"parts":["game/phone-data-79973a18fa-0.bin","game/phone-data-79973a18fa-1.bin"]},"codeUrl":{"type":"application/wasm","size":11425043,"parts":["game/phone-code-6bf2cd0131-0.bin"]},"frameworkUrl":{"type":"application/javascript","size":90044,"parts":["game/phone-framework-d43d802262-0.bin"]},"loader":{"type":"application/javascript","size":7153,"parts":["game/phone-loader-dd9308b065-0.bin"]}}})[phone?"phone":"pc"];window.loadLog={};
+const t0=performance.now(),files=({"pc":{"dataUrl":{"type":"application/octet-stream","size":123921004,"parts":["game/pc-data-057dcf80b9-0.bin","game/pc-data-057dcf80b9-1.bin","game/pc-data-057dcf80b9-2.bin","game/pc-data-057dcf80b9-3.bin","game/pc-data-057dcf80b9-4.bin"]},"codeUrl":{"type":"application/wasm","size":11425138,"parts":["game/pc-code-5aca731669-0.bin"]},"frameworkUrl":{"type":"application/javascript","size":90045,"parts":["game/pc-framework-c6a4ff3d34-0.bin"]},"loader":{"type":"application/javascript","size":7153,"parts":["game/pc-loader-7e42d51249-0.bin"]}},"phone":{"dataUrl":{"type":"application/octet-stream","size":32841197,"parts":["game/phone-data-d3d1766b4e-0.bin","game/phone-data-d3d1766b4e-1.bin"]},"codeUrl":{"type":"application/wasm","size":11424134,"parts":["game/phone-code-02778fbcd2-0.bin"]},"frameworkUrl":{"type":"application/javascript","size":90104,"parts":["game/phone-framework-681c248786-0.bin"]},"loader":{"type":"application/javascript","size":7154,"parts":["game/phone-loader-74e06fd915-0.bin"]}}})[phone?"phone":"pc"];window.loadLog={};
 const total=Object.values(files).reduce((a,f)=>a+f.size,0),store="keyswitch-crusher";let got=0;
 // 小分けのファイルを読み、つないで元に戻す。2回目からはブラウザに残した物を使う
 async function part(url){
@@ -68,8 +70,9 @@ async function unpack(f){const b=new Blob(await Promise.all(f.parts.map(part)));
   // 古い版の残りを片付ける
   try{const k=await caches.open(store),now=new Set(Object.values(files).flatMap(f=>f.parts).map(p=>new URL(p,location).href));for(const q of await k.keys())if(!now.has(q.url))await k.delete(q)}catch{}
   await new Promise((r,j)=>{const s=document.createElement("script");s.src=u.loader;s.onload=r;s.onerror=j;document.body.appendChild(s)});
+  if(measure)await measure;
   const g=await createUnityInstance(c,{arguments:[],dataUrl:u.dataUrl,frameworkUrl:u.frameworkUrl,codeUrl:u.codeUrl,streamingAssetsUrl:"StreamingAssets",companyName:"DefaultCompany",productName:"KeyswitchCrusher",productVersion:"0.1",...(phone?{devicePixelRatio:Math.min(devicePixelRatio||1,1.8)}:{}),webglContextAttributes:{powerPreference:"high-performance"}},p=>bar.style.width=(90+p*10)+"%");
-  window.unity=g;safe();setTimeout(safe,800);setTimeout(safe,3000);loadLog.ready=performance.now()-t0;for(const x of Object.values(u))URL.revokeObjectURL(x);document.getElementById("load").remove();c.focus();
+  window.unity=g;safe();setTimeout(safe,800);setTimeout(safe,3000);loadLog.ready=performance.now()-t0;for(const x of Object.values(u))URL.revokeObjectURL(x);document.getElementById("load").remove();c.focus();if(measure)meterReady();
 })().catch(e=>{msg.textContent="動かせませんでした: "+(e.message||e)});
 </script>
 </body>
