@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<link rel="icon" href="data:,"><title>キースイッチ・クラッシャー</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0d11;overflow:hidden;font-family:"Yu Gothic UI",Meiryo,sans-serif;color:#d9d4c8}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0b0d11}
+#bar{width:min(420px,70vw);height:6px;background:#23272f}#bar i{display:block;height:100%;width:0;background:#e8590c}
+#msg{font-size:15px;max-width:80vw;text-align:center;line-height:1.7}
+#note{font-size:13px;color:#9a958a;text-align:center;line-height:1.9}#note a{color:#e8a06a}
+#cr{position:fixed;right:10px;bottom:6px;font-size:11px;color:#8d887d;text-decoration:none;opacity:.7}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas>
+<a id="cr" href="credits.html" target="_blank" rel="noopener">作者・ライセンス</a>
+<div id="load"><div style="font-size:22px">キースイッチ・クラッシャー</div><div id="bar"><i></i></div><div id="msg">読み込んでいます…</div>
+<div id="note">パソコンとマウス用です(スマホはまだ遊べません)。音が出ます。<br><a href="credits.html">音と文字の作者・ライセンス</a></div></div>
+<script>
+const c=document.getElementById("c"),msg=document.getElementById("msg"),bar=document.querySelector("#bar i");
+// ブラウザの動きとぶつかる操作を止める: 右クリックのメニュー、ホイール押し込みの自動スクロール、ページのスクロール
+c.addEventListener("contextmenu",e=>e.preventDefault());
+c.addEventListener("mousedown",e=>{if(e.button===1)e.preventDefault();c.focus()});
+c.addEventListener("auxclick",e=>e.preventDefault());
+c.addEventListener("wheel",e=>e.preventDefault(),{passive:false});
+const t0=performance.now(),files={"dataUrl":{"type":"application/octet-stream","size":123917175,"parts":["game/data-c2454de39c-0.bin","game/data-c2454de39c-1.bin","game/data-c2454de39c-2.bin","game/data-c2454de39c-3.bin","game/data-c2454de39c-4.bin"]},"codeUrl":{"type":"application/wasm","size":11421748,"parts":["game/code-5b6c912412-0.bin"]},"frameworkUrl":{"type":"application/javascript","size":90021,"parts":["game/framework-36d820e649-0.bin"]},"loader":{"type":"application/javascript","size":7154,"parts":["game/loader-02d6e88039-0.bin"]}};window.loadLog={};
+const total=Object.values(files).reduce((a,f)=>a+f.size,0),store="keyswitch-crusher";let got=0;
+// 小分けのファイルを読み、つないで元に戻す。2回目からはブラウザに残した物を使う
+async function part(url){
+  let k=null;try{k=await caches.open(store)}catch{}
+  let r=k&&await k.match(url);
+  if(!r){r=await fetch(url);if(!r.ok)throw new Error("読み込めませんでした("+r.status+")");if(k)k.put(url,r.clone()).catch(()=>{})}
+  const rd=r.body.getReader(),a=[];for(;;){const {done,value}=await rd.read();if(done)break;a.push(value);got+=value.length;bar.style.width=(got/total*90)+"%";msg.textContent="読み込んでいます… "+Math.round(got/1048576)+" / "+Math.round(total/1048576)+" MB"}
+  return new Blob(a);
+}
+async function unpack(f){const b=new Blob(await Promise.all(f.parts.map(part)));const r=new Response(b.stream().pipeThrough(new DecompressionStream("gzip")),{headers:{"Content-Type":f.type}});return URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:f.type}))}
+(async()=>{
+  const u={};await Promise.all(Object.entries(files).map(async([k,f])=>u[k]=await unpack(f)));
+  loadLog.download=performance.now()-t0;msg.textContent="準備しています…";
+  // 古い版の残りを片付ける
+  try{const k=await caches.open(store),now=new Set(Object.values(files).flatMap(f=>f.parts).map(p=>new URL(p,location).href));for(const q of await k.keys())if(!now.has(q.url))await k.delete(q)}catch{}
+  await new Promise((r,j)=>{const s=document.createElement("script");s.src=u.loader;s.onload=r;s.onerror=j;document.body.appendChild(s)});
+  const g=await createUnityInstance(c,{arguments:[],dataUrl:u.dataUrl,frameworkUrl:u.frameworkUrl,codeUrl:u.codeUrl,streamingAssetsUrl:"StreamingAssets",companyName:"DefaultCompany",productName:"KeyswitchCrusher",productVersion:"0.1",webglContextAttributes:{powerPreference:"high-performance"}},p=>bar.style.width=(90+p*10)+"%");
+  window.unity=g;loadLog.ready=performance.now()-t0;for(const x of Object.values(u))URL.revokeObjectURL(x);document.getElementById("load").remove();c.focus();
+})().catch(e=>{msg.textContent="動かせませんでした: "+(e.message||e)});
+</script>
+</body>
+</html>
