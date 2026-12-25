@@ -11,13 +11,19 @@ html,body{margin:0;height:100%;background:#0b0d11;overflow:hidden;font-family:"Y
 #msg{font-size:15px;max-width:80vw;text-align:center;line-height:1.7}
 #note{font-size:13px;color:#9a958a;text-align:center;line-height:1.9}#note a{color:#e8a06a}
 #cr{position:fixed;right:10px;bottom:6px;font-size:11px;color:#8d887d;text-decoration:none;opacity:.7}
+.ph{display:none}.phone .ph{display:inline}.phone .pc,.phone #cr{display:none}
+html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#turn{display:none;position:fixed;inset:0;z-index:5;background:#0b0d11;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;font-size:19px;line-height:1.8}#turn a{color:#e8a06a;font-size:14px}
+#turn i{width:46px;height:82px;border:4px solid #d9d4c8;border-radius:10px;animation:t 2.4s infinite}@keyframes t{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+@media(orientation:portrait){.phone #turn{display:flex}}
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="-1"></canvas>
 <a id="cr" href="credits.html" target="_blank" rel="noopener">作者・ライセンス</a>
+<div id="turn"><i></i><div>スマホを横にしてください</div><a href="credits.html">作者・ライセンス</a></div>
 <div id="load"><div style="font-size:22px">キースイッチ・クラッシャー</div><div id="bar"><i></i></div><div id="msg">読み込んでいます…</div>
-<div id="note">パソコンとマウス用です(スマホはまだ遊べません)。音が出ます。<br><a href="credits.html">音と文字の作者・ライセンス</a></div></div>
+<div id="note"><span class="pc">左クリックでたたきます。</span><span class="ph">スマホは横向きで。タップでたたきます。</span>音が出ます。<br><a href="credits.html">音と文字の作者・ライセンス</a></div></div>
 <script>
 const c=document.getElementById("c"),msg=document.getElementById("msg"),bar=document.querySelector("#bar i");
 // ブラウザの動きとぶつかる操作を止める: 右クリックのメニュー、ホイール押し込みの自動スクロール、ページのスクロール
@@ -25,7 +31,11 @@ c.addEventListener("contextmenu",e=>e.preventDefault());
 c.addEventListener("mousedown",e=>{if(e.button===1)e.preventDefault();c.focus()});
 c.addEventListener("auxclick",e=>e.preventDefault());
 c.addEventListener("wheel",e=>e.preventDefault(),{passive:false});
-const t0=performance.now(),files={"dataUrl":{"type":"application/octet-stream","size":123917175,"parts":["game/data-c2454de39c-0.bin","game/data-c2454de39c-1.bin","game/data-c2454de39c-2.bin","game/data-c2454de39c-3.bin","game/data-c2454de39c-4.bin"]},"codeUrl":{"type":"application/wasm","size":11421748,"parts":["game/code-5b6c912412-0.bin"]},"frameworkUrl":{"type":"application/javascript","size":90021,"parts":["game/framework-36d820e649-0.bin"]},"loader":{"type":"application/javascript","size":7154,"parts":["game/loader-02d6e88039-0.bin"]}};window.loadLog={};
+// スマホやタブレットなら、軽い版を読む(iPad は Mac と名乗るので、触れる画面かどうかも見る)
+const phone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+if(phone)document.body.classList.add("phone");
+for(const n of ["gesturestart","gesturechange","dblclick"])document.addEventListener(n,e=>e.preventDefault(),{passive:false});
+const t0=performance.now(),files=({"pc":{"dataUrl":{"type":"application/octet-stream","size":123917175,"parts":["game/pc-data-c2454de39c-0.bin","game/pc-data-c2454de39c-1.bin","game/pc-data-c2454de39c-2.bin","game/pc-data-c2454de39c-3.bin","game/pc-data-c2454de39c-4.bin"]},"codeUrl":{"type":"application/wasm","size":11421748,"parts":["game/pc-code-5b6c912412-0.bin"]},"frameworkUrl":{"type":"application/javascript","size":90021,"parts":["game/pc-framework-36d820e649-0.bin"]},"loader":{"type":"application/javascript","size":7154,"parts":["game/pc-loader-02d6e88039-0.bin"]}},"phone":{"dataUrl":{"type":"application/octet-stream","size":32887758,"parts":["game/phone-data-f9fe59e244-0.bin","game/phone-data-f9fe59e244-1.bin"]},"codeUrl":{"type":"application/wasm","size":11420343,"parts":["game/phone-code-f0402c6c84-0.bin"]},"frameworkUrl":{"type":"application/javascript","size":90028,"parts":["game/phone-framework-340350cebe-0.bin"]},"loader":{"type":"application/javascript","size":7155,"parts":["game/phone-loader-ef586f6a13-0.bin"]}}})[phone?"phone":"pc"];window.loadLog={};
 const total=Object.values(files).reduce((a,f)=>a+f.size,0),store="keyswitch-crusher";let got=0;
 // 小分けのファイルを読み、つないで元に戻す。2回目からはブラウザに残した物を使う
 async function part(url){
@@ -42,7 +52,7 @@ async function unpack(f){const b=new Blob(await Promise.all(f.parts.map(part)));
   // 古い版の残りを片付ける
   try{const k=await caches.open(store),now=new Set(Object.values(files).flatMap(f=>f.parts).map(p=>new URL(p,location).href));for(const q of await k.keys())if(!now.has(q.url))await k.delete(q)}catch{}
   await new Promise((r,j)=>{const s=document.createElement("script");s.src=u.loader;s.onload=r;s.onerror=j;document.body.appendChild(s)});
-  const g=await createUnityInstance(c,{arguments:[],dataUrl:u.dataUrl,frameworkUrl:u.frameworkUrl,codeUrl:u.codeUrl,streamingAssetsUrl:"StreamingAssets",companyName:"DefaultCompany",productName:"KeyswitchCrusher",productVersion:"0.1",webglContextAttributes:{powerPreference:"high-performance"}},p=>bar.style.width=(90+p*10)+"%");
+  const g=await createUnityInstance(c,{arguments:[],dataUrl:u.dataUrl,frameworkUrl:u.frameworkUrl,codeUrl:u.codeUrl,streamingAssetsUrl:"StreamingAssets",companyName:"DefaultCompany",productName:"KeyswitchCrusher",productVersion:"0.1",...(phone?{devicePixelRatio:Math.min(devicePixelRatio||1,1.8)}:{}),webglContextAttributes:{powerPreference:"high-performance"}},p=>bar.style.width=(90+p*10)+"%");
   window.unity=g;loadLog.ready=performance.now()-t0;for(const x of Object.values(u))URL.revokeObjectURL(x);document.getElementById("load").remove();c.focus();
 })().catch(e=>{msg.textContent="動かせませんでした: "+(e.message||e)});
 </script>
